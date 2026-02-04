@@ -54,6 +54,7 @@ export default function Dashboard() {
     message?: string;
     type: "success" | "error" | "info" | "warning";
   } | null>(null);
+  const [isChatHistoryExpanded, setIsChatHistoryExpanded] = useState(true);
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
@@ -475,9 +476,32 @@ export default function Dashboard() {
         {activeTab === "chat" && (
           <div className="bg-white rounded-lg shadow">
             <div className="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
-              <h2 className="text-lg font-semibold text-gray-900">
-                Historial de Conversaciones
-              </h2>
+              <div className="flex items-center space-x-2">
+                <h2 className="text-lg font-semibold text-gray-900">
+                  Historial de Conversaciones
+                </h2>
+                <button
+                  onClick={() => setIsChatHistoryExpanded(!isChatHistoryExpanded)}
+                  className="p-1 hover:bg-gray-100 rounded-full transition-colors"
+                  title={isChatHistoryExpanded ? "Ocultar historial" : "Mostrar historial"}
+                >
+                  <svg
+                    className={`w-5 h-5 text-gray-600 transition-transform duration-300 ${
+                      isChatHistoryExpanded ? "rotate-180" : "rotate-0"
+                    }`}
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M19 9l-7 7-7-7"
+                    />
+                  </svg>
+                </button>
+              </div>
               <div className="flex space-x-3">
                 <button
                   onClick={loadChatHistory}
@@ -493,8 +517,12 @@ export default function Dashboard() {
                 </button>
               </div>
             </div>
-            <div className="p-6">
-              {loadingHistory ? (
+            <div 
+              className={`overflow-hidden transition-all duration-300 ease-in-out ${
+                isChatHistoryExpanded ? "max-h-[600px] opacity-100" : "max-h-0 opacity-0"
+              }`}
+            >
+              <div className="p-6">{loadingHistory ? (
                 <div className="flex items-center justify-center py-8">
                   <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
                   <span className="ml-2 text-gray-600">
@@ -545,6 +573,7 @@ export default function Dashboard() {
                   ))}
                 </div>
               )}
+            </div>
             </div>
           </div>
         )}
