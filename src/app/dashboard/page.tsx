@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import ChatBot from "@/components/ChatBot";
 import UsernameModal from "@/components/UsernameModal";
+import { headers } from "next/dist/server/request/headers";
+import Alert from "@/components/ui/alert";
+import Notification from "@/components/ui/notification";
 
 interface ChatMessage {
   id: string;
@@ -44,6 +47,13 @@ export default function Dashboard() {
   const [loadingDocuments, setLoadingDocuments] = useState(false);
   const [uploadingFile, setUploadingFile] = useState(false);
   const [showUsernameModal, setShowUsernameModal] = useState(false);
+  const [alertMessage, setAlertMessage] = useState<string | null>(null);
+  const [alertType, setAlertType] = useState<"error" | "success" | "warning">("success");
+  const [notification, setNotification] = useState<{
+    title: string;
+    message?: string;
+    type: "success" | "error" | "info" | "warning";
+  } | null>(null);
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
@@ -63,13 +73,70 @@ export default function Dashboard() {
     }
   }, [isAuthenticated, user?.id]);
 
-  const loadChatHistory = async () => {
+  const deleteChatHistory = async () => {
     if (!user?.id) return;
 
+    // Mostrar ALERT de advertencia (aparece en el flujo del contenido)
+    setAlertMessage("Esta acción eliminará permanentemente todo tu historial de conversaciones");
+    setAlertType("warning");
+
+    if (!confirm("¿Estás seguro de que quieres eliminar todo el historial de chat?"))
+      return;
+
+    try {
+      const api = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8081";
+      const token = localStorage.getItem("token");
+      const response = await fetch(`${api}/ai/chat/history/${user.id}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+      });
+
+      if (response.ok) {
+        const result = await response.json();
+        setChatHistory([]);
+        
+        // Ocultar alert de advertencia
+        setAlertMessage(null);
+        
+        // Mostrar NOTIFICATION de éxito (aparece flotante en la esquina)
+        setNotification({
+          title: "Historial eliminado",
+          message: `Se eliminaron ${result.deletedCount} mensajes exitosamente`,
+          type: "success"
+        });
+      } else {
+        const errorData = await response.json().catch(() => ({ message: "Error desconocido" }));
+        
+        // Mostrar ALERT de error (en el flujo, más visible)
+        setAlertMessage(`❌ Error eliminando el historial: ${errorData.message || "Error del servidor"}`);
+        setAlertType("error");
+      }
+    } catch (error) {
+      console.error("Error deleting chat history:", error);
+      
+      // Mostrar ALERT de error crítico
+      setAlertMessage("❌ Error eliminando el historial de chat. No se pudo conectar al servidor.");
+      setAlertType("error");
+    }
+  }
+
+  const loadChatHistory = async () => {
+    if (!user?.id) {
+      //ESTE CONSOLE LOG LO TENGO QUE QUITAR DESPUÉS
+      console.log("❌ No user.id available");
+      return;
+    }
+
+    console.log("📋 Loading chat history for userId:", user.id);
     setLoadingHistory(true);
     try {
       const api = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8081";
       const token = localStorage.getItem("token");
+
+      console.log("🔗 Fetching from:", `${api}/ai/chat/history/${user.id}`);
 
       const response = await fetch(`${api}/ai/chat/history/${user.id}`, {
         headers: {
@@ -78,12 +145,31 @@ export default function Dashboard() {
         },
       });
 
+      console.log("📡 Response status:", response.status);
+
       if (response.ok) {
         const history = await response.json();
+        console.log("✅ History received:", history);
+        console.log("📊 Number of messages:", history.length);
+        
         setChatHistory(history);
+        
+        // Mostrar NOTIFICATION informativa (no intrusiva)
+        if (history.length > 0) {
+          setNotification({
+            title: "Historial actualizado",
+            message: `${history.length} mensajes cargados`,
+            type: "info"
+          });
+        } else {
+          console.log("⚠️ History is empty but response was OK");
+        }
+      } else {
+        const errorText = await response.text();
+        console.error("❌ Error response:", errorText);
       }
     } catch (error) {
-      console.error("Error loading chat history:", error);
+      console.error("❌ Error loading chat history:", error);
     } finally {
       setLoadingHistory(false);
     }
@@ -348,6 +434,15 @@ export default function Dashboard() {
           </p>
         </div>
 
+        {/* Alert Component */}
+        {alertMessage && (
+          <Alert
+            message={alertMessage}
+            type={alertType}
+            onClose={() => setAlertMessage(null)}
+          />
+        )}
+
         {/* Tabs */}
         <div className="mb-6">
           <div className="border-b border-gray-200">
@@ -383,12 +478,20 @@ export default function Dashboard() {
               <h2 className="text-lg font-semibold text-gray-900">
                 Historial de Conversaciones
               </h2>
-              <button
-                onClick={loadChatHistory}
-                className="text-blue-600 hover:text-blue-700 text-sm font-medium"
-              >
-                🔄 Actualizar
-              </button>
+              <div className="flex space-x-3">
+                <button
+                  onClick={loadChatHistory}
+                  className="text-blue-600 hover:text-blue-700 text-sm font-medium"
+                >
+                  🔄 Actualizar
+                </button>
+                <button
+                  onClick={deleteChatHistory}
+                  className="text-red-600 hover:text-red-700 text-sm font-medium rounded-md border border-red-600 px-3 py-1"
+                >
+                  🗑️ Borrar Historial
+                </button>
+              </div>
             </div>
             <div className="p-6">
               {loadingHistory ? (
@@ -645,6 +748,16 @@ export default function Dashboard() {
 
       {/* ChatBot Component */}
       <ChatBot isOpen={isChatOpen} onClose={() => setIsChatOpen(false)} />
+
+      {/* Notification Component (flotante en esquina superior derecha) */}
+      {notification && (
+        <Notification
+          title={notification.title}
+          message={notification.message}
+          type={notification.type}
+          onClose={() => setNotification(null)}
+        />
+      )}
     </div>
   );
 }

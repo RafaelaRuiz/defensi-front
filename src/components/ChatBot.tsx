@@ -132,6 +132,18 @@ Soy tu asistente de cumplimiento normativo. Puedo ayudarte con:
 
     setSelectedOption(optionId);
     setShowLaw1581Form(true);
+  };
+
+  const handleLaw1581Analysis = async () => {
+    if (!law1581Data.websiteUrl) {
+      alert("Por favor ingresa la URL del sitio web");
+      return;
+    }
+
+    console.log("🔍 DEBUG LAW1581 - User ID:", user?.id);
+    console.log("🔍 DEBUG LAW1581 - Full user object:", user);
+    console.log("🔍 DEBUG LAW1581 - Data being sent:", { userId: user?.id, ...law1581Data });
+
     const userMessage: Message = {
       id: Date.now().toString(),
       role: "user",
@@ -140,13 +152,6 @@ Soy tu asistente de cumplimiento normativo. Puedo ayudarte con:
       timestamp: new Date(),
     };
     setMessages((prev) => [...prev, userMessage]);
-  };
-
-  const handleLaw1581Analysis = async () => {
-    if (!law1581Data.websiteUrl) {
-      alert("Por favor ingresa la URL del sitio web");
-      return;
-    }
 
     setIsLoading(true);
     setShowLaw1581Form(false);
@@ -273,6 +278,10 @@ Soy tu asistente de cumplimiento normativo. Puedo ayudarte con:
       .toString()
       .trim();
     if (!text || !user?.id) return;
+
+    console.log("🔍 DEBUG - Sending message with userId:", user.id);
+    console.log("🔍 DEBUG - Full user object:", user);
+    console.log("🔍 DEBUG - Token from localStorage:", localStorage.getItem("token")?.substring(0, 50));
 
     const userMessage: Message = {
       id: Date.now().toString(),
