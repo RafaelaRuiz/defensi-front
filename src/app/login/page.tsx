@@ -6,9 +6,11 @@ import Button from "@/components/ui/button";
 import Alert from "@/components/ui/alert";
 import Notification from "@/components/ui/notification";
 import { useRouter } from "next/navigation";
+import { useAuth } from "@/contexts/AuthContext";
 
 export default function Login() {
   const router = useRouter();
+  const { login } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -31,6 +33,12 @@ export default function Login() {
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.message || "Credenciales inválidas");
+
+      if (json.otpRequired === false && json.token && json.user) {
+        login(json.user, json.token);
+        router.push("/dashboard");
+        return;
+      }
 
       // Show notification and redirect to OTP page
       setShowNotification(true);

@@ -115,6 +115,12 @@ function OtpContent() {
 
       if (!res.ok) throw new Error(json.message || "Código OTP inválido");
 
+      if (json.otpRequired === false && json.token && json.user) {
+        login(json.user, json.token);
+        router.push("/dashboard");
+        return;
+      }
+
       // Login successful
       login(json.user, json.token);
       router.push("/dashboard");
